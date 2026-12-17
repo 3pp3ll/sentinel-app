@@ -469,6 +469,7 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
 .dp-kv em, .dp-proof em { font-style: normal; font-size: 11px; color: var(--muted); }
 .dp-kv .win b, .dp-kv .win em, .dp-proof .win b { color: var(--win); }
 .dp-kv .loss b, .dp-proof .loss b { color: var(--loss); }
+.dp-kv .muted { opacity: .7; border-style: dashed; } .dp-tt tr.muted td { color: var(--muted); }   /* الهدفين 2 و3 للمعلومة (من 17-12) */
 .dp-tools { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
 .dp-tg { cursor: pointer; }
 .dp-tg.on { color: var(--fg); border-color: var(--accent); }
@@ -754,7 +755,7 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
   /* ---------- الرسم ---------- */
   function statusInfo(s) {
     if (s.status === "open") return s.entered ? ["داخل الصفقة", "live"] : ["بانتظار الدخول", "wait"];
-    if (s.status === "tp1") return s.strategy === "quick" ? ["تحقق الهدف", "win"] : (s.closed_at && s.closed_at !== s.tp1_at ? ["الهدف الأول", "win"] : ["الهدف الأول · مستمرة", "win"]);
+    if (s.status === "tp1") return s.strategy === "quick" ? ["تحقق الهدف", "win"] : s.strategy === "deep" ? ["الهدف الأول", "win"] : (s.closed_at && s.closed_at !== s.tp1_at ? ["الهدف الأول", "win"] : ["الهدف الأول · مستمرة", "win"]);
     return { tp2: ["الهدف البعيد", "win2"], stopped: ["ضرب الوقف", "loss"], partial: [(s.pnl || 0) < 0 ? "الهدف الأول ثم رجع · خسارة" : "الهدف الأول ثم رجع · تعادل", (s.pnl || 0) < 0 ? "loss" : "muted"], timeout: [(s.pnl || 0) > 0 ? "انتهت المدة · ربح" : "انتهت المدة · خسارة", (s.pnl || 0) > 0 ? "win" : "loss"], cancelled: ["ملغاة", "muted"] }[s.status] || [s.status, "muted"];
   }
   var stratName = function (c) { return c === "quick" ? "سريعة" : c === "deep" ? "سهم اليوم" : "متوسطة"; };
@@ -766,7 +767,8 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (d) { LEDGER = d; store.set("sentinel.ledger", JSON.stringify(d)); render(); }).catch(function () {});
   }
-  /* صفقة منفذة على حساب Deep (r.trade): الدخول والنتيجة من الأوامر الفعلية، حتى لو السهم مرشح ما عدّى شرط الدقة (تجربة) */
+  /* صفقة منفذة على حساب Deep (r.trade): الدخول والنتيجة من الأوامر الفعلية، حتى لو السهم مرشح ما عدّى شرط الدقة (تجربة).
+     من 17-12 الصفقة أمر واحد (lots = [الكمية]) يقفل كامل عند الهدف الأول، والقديمة 3 أجزاء: نفس الحساب يمشي على الاثنين. */
   function deepTrade(r) {
     var tr = r.trade, fills = (tr && tr.fills) || [], lots = (tr && tr.lots) || [];
     var inn = fills.map(function (f, k) { return { f: f, q: lots[k] || 0 }; }).filter(function (x) { return x.f.entry_at; });
@@ -1237,12 +1239,13 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
       ["حجم الصفقة", "3,000$ ثابت لكل صفقة (من 30-11: مختبر 7 بيّن إن الاحتمال العالي ما يصدق، فوقفنا التدرج)"],
       ["الدخول", "افتتاح اليوم التالي للتحليل"],
       ["الوقف", "1.5 × ATR تحت سعر الإغلاق"],
-      ["الأهداف", "1 و2 و3 × ATR · ثلث الكمية عند كل هدف"],
-      ["بعد الهدف الأول", "وقف الثلثين الباقيين ينتقل لسعر الدخول"],
+      ["الهدف", "الهدف الأول (1 × ATR): الصفقة تقفل كاملة عنده (من 17-12) · الهدفين 2 و3 للمعلومة بس"],
+      ["قبل 17-12", "ثلث الكمية عند كل هدف، ووقف الباقي على الدخول بعد الهدف الأول (الصفقات القديمة تكمل كذا)"],
+      ["تكرار السهم", "ما ندخل سهم عليه صفقة مفتوحة، أو انقفل بخسارة خلال آخر 10 جلسات (لو انقفل بربح عادي)"],
       ["المدة", "10 جلسات، بعدها تنقفل الصفقة"],
       ["الفلاتر", "تطهير 10% أو أقل · فحص شرعي أحدث من 120 يوم · ما ندخل إذا فيه إعلان أرباح خلال 16 يوم"],
       ["وقت التحليل", "كل يوم تداول 12:43 الليل بتوقيت الرياض · المتابعة كل 15 دقيقة وقت السوق"],
-      ["تيليجرام", "بطاقة لكل دخول وهدف ووقف، وفيها ربح الجزء وصافي الصفقة كاملة وأعلى ربح وصله السهم"],
+      ["تيليجرام", "بطاقة لكل دخول وهدف ووقف، وفيها صافي الصفقة وأعلى ربح وصله السهم"],
       ["المراجعة", "تحليل أسبوعي كل سبت 9:47 الصبح"],
       ["نتيجة الاختبار", "سنتين (2024-11 إلى 2026-11): +4,239$ على 330 صفقة · أسوأ تراجع 2,023$"]] },
     { id: "council", name: "مجلس الوكلاء", idea: "سكالبينق خلال اليوم على أسهم أمريكية شرعية كبيرة: 15 وكيل يرفعون تقاريرهم للرئيس كل دقيقة وهو يقرر. الحين تجريبي لجمع البيانات.", rows: [
@@ -1514,7 +1517,8 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
     var badge = c._pick ? '<span class="dp-badge">سهم اليوم</span>' : '<span class="dp-badge warn">مرشح · ما عدّى الشرط</span>';
     var strip = '<div class="dp-strip"><div class="dp-id">' + badge + '<b class="num dp-sym">' + esc(c.symbol) + '</b><span class="dp-setup">' + esc(c.setup_name) + (c.also && c.also.length ? " + " + esc(c.also.join(" + ")) : "") + "</span></div>" +
       '<div class="dp-kv"><span><small>الدخول</small><b class="num">' + c.entry + '</b></span><span class="loss"><small>الوقف</small><b class="num">' + c.stop + '</b></span>' +
-      c.targets.map(function (t, j) { return '<span class="win"><small>هدف ' + (j + 1) + ' · <b class="num">' + Math.round(t.prob * 100) + '%</b></small><b class="num">' + t.price + '</b><em class="num">+' + usd(c, j).toFixed(0) + "$" + (t.eta_days ? " · ~" + t.eta_days + " أيام" : "") + "</em></span>"; }).join("") +
+      c.targets.map(function (t, j) { return j === 0 ? '<span class="win"><small>هدف 1 · <b class="num">' + Math.round(t.prob * 100) + '%</b> · تقفل الصفقة</small><b class="num">' + t.price + '</b><em class="num">+' + usd(c, j).toFixed(0) + "$" + (t.eta_days ? " · ~" + t.eta_days + " أيام" : "") + "</em></span>"
+        : '<span class="muted"><small>هدف ' + (j + 1) + ' · للمعلومة</small><b class="num">' + t.price + '</b><em class="num">+' + t.pct + "%</em></span>"; }).join("") +
       '<span><small>المدارس</small><b class="num">' + v.up + "/" + v.n + '</b><em>إيجابية</em></span>' +
       '<span><small>مجاز شرعياً · التطهير</small><b class="num">' + (c.purify == null ? "—" : c.purify.toFixed(2) + "%") + "</b>" + (c.purify != null ? '<em class="num">' + (usd(c, 0) * c.purify / 100).toFixed(2) + "$ من ربح هدف 1</em>" : "") + "</span></div></div>";
     var nInk = inkLoad(inkKey(c)).length;
@@ -1572,7 +1576,7 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
       }
       pl(c.entry, acc, "ENTRY", 2, 0);
       pl(c.stop, loss, "STOP -$" + riskUsd(c).toFixed(0), 2, 0);
-      c.targets.forEach(function (tg, j) { pl(tg.price, win, "T" + (j + 1) + " " + Math.round(tg.prob * 100) + "% +$" + usd(c, j).toFixed(0), 2, 2); });
+      c.targets.forEach(function (tg, j) { if (j === 0) pl(tg.price, win, "T1 " + Math.round(tg.prob * 100) + "% +$" + usd(c, j).toFixed(0), 2, 2); else pl(tg.price, "#8a94a8", "T" + (j + 1) + " للمعلومة", 1, 2); });
       if (DEEP_SHOW.past && c.history) {
         var inWin = {}; t.forEach(function (x) { inWin[x] = 1; });
         var mk = c.history.filter(function (h) { return inWin[h.date]; }).map(function (h) { return { time: h.date, position: "belowBar", shape: "arrowUp", color: h.hits[0] ? win : loss, text: h.hits[0] ? "✓" : "✗" }; });
@@ -1645,7 +1649,7 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
       '<div class="dp-pen" id="dp-pen-tools"' + (INK.on ? "" : " hidden") + '><span class="note">اللون</span>' + sw + '<span class="note">الخط</span>' + wd +
       '<button class="chip" data-dact="ink-undo">↶ تراجع</button><button class="chip" data-dact="ink-clear">🗑 مسح الكل</button><span class="note">وأنت على القلم الشارت ثابت، طفّه عشان تحرك وتكبّر.</span></div>' +
       '<div class="dp-chart" id="dp-chart"></div><div class="dp-rsi" id="dp-rsi"' + (DEEP_SHOW.rsi ? "" : " hidden") + "></div>" +
-      '<div class="dp-legend note">خطوط: <i class="lg acc"></i>الدخول ENTRY <i class="lg loss"></i>الوقف STOP <i class="lg win"></i>الأهداف T1 T2 T3 · R مقاومة و S دعم · ▲ إشارات نفس الإعداد في الماضي (الأخضر وصل الهدف الأول). اضغط برا النافذة عشان تقفلها، ورسمك يبقى.</div></div>';
+      '<div class="dp-legend note">خطوط: <i class="lg acc"></i>الدخول ENTRY <i class="lg loss"></i>الوقف STOP <i class="lg win"></i>الهدف T1 (الصفقة تقفل كاملة عنده) · T2 وT3 للمعلومة · R مقاومة و S دعم · ▲ إشارات نفس الإعداد في الماضي (الأخضر وصل الهدف الأول). اضغط برا النافذة عشان تقفلها، ورسمك يبقى.</div></div>';
     var m = $("dp-cm"); if (!m) { m = document.createElement("div"); m.id = "dp-cm"; document.body.appendChild(m); m.addEventListener("click", function (e) { if (e.target === m) closeChart(); }); }
     m.innerHTML = html; m.hidden = false; document.body.style.overflow = "hidden";
     inkCount(); mountDeep(c);
@@ -1679,7 +1683,7 @@ ol.steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-
   function deepReport(c) {
     var v = votes(c), e = c.est || {};
     var sch = (c.schools || []).map(function (s) { return "<tr><td>" + esc(s.school) + '</td><td class="' + (s.vote > 0 ? "win" : s.vote < 0 ? "loss" : "") + '">' + (s.vote > 0 ? "إيجابي" : s.vote < 0 ? "سلبي" : "محايد") + "</td><td>" + esc(s.note) + "</td></tr>"; }).join("");
-    var tgs = c.targets.map(function (t, j) { return "<tr><td>هدف " + (j + 1) + (t.eta_days ? '<br><small class="note">~' + t.eta_days + " أيام</small>" : "") + '</td><td class="n num">' + t.price + '</td><td class="n num">+' + t.pct + '%</td><td class="n num win">' + Math.round(t.prob * 100) + '%</td><td class="n num">+' + usd(c, j).toFixed(2) + "$</td></tr>"; }).join("");
+    var tgs = c.targets.map(function (t, j) { return "<tr" + (j ? ' class="muted"' : "") + "><td>هدف " + (j + 1) + (j ? ' <small class="note">للمعلومة</small>' : "") + (t.eta_days ? '<br><small class="note">~' + t.eta_days + " أيام</small>" : "") + '</td><td class="n num">' + t.price + '</td><td class="n num">+' + t.pct + '%</td><td class="n num win">' + Math.round(t.prob * 100) + '%</td><td class="n num">+' + usd(c, j).toFixed(2) + "$</td></tr>"; }).join("");
     var hist = (c.history || []).slice(-12).reverse().map(function (h) { return '<span class="chip ' + (h.hits[0] ? "win" : "loss") + '"><span class="num">' + esc(h.date) + "</span> " + (h.hits[0] ? "✓" : "✗") + "</span>"; }).join(" ");
     var html = '<div class="dp-sheet-in" role="dialog" aria-modal="true" aria-label="تقرير ' + esc(c.symbol) + '"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">تقرير <span class="num">' + esc(c.symbol) + '</span> · ' + esc(c.setup_name) + '</h2><button class="btn ghost" data-dact="close">إغلاق ✕</button></div>' +
       (c._pick ? "" : '<div class="dp-none">هذا مرشح <b>ما عدّى شرط الدقة</b>، للاطلاع بس.</div>') +
